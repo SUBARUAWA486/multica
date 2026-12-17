@@ -1,0 +1,28 @@
+export default async function({open,sample,record,checks,check,out}){
+ const viewport={width:1040,height:580}
+ const p=await open('',{viewport})
+ p.on('pageerror',e=>console.log(e.message));p.on('console',m=>{if(m.type()==='error')console.log(m.text().slice(0,165))})
+ p.setDefaultTimeout(8000)
+ const btn=p.getByRole('button',{name:/Run changes/})
+ await btn.waitFor()
+ await btn.screenshot({path:out+'/entry.png',scale:'css'})
+ const click=()=>btn.click()
+ const f=await sample(p,'open', {dialog:'[role=dialog]'},click)
+ const widths=checks.track(f,'dialog','w')
+ check('Dialog opens without reversing direction',checks.monotonic(widths))
+ await p.screenshot({path:out+'/grouped.png',scale:'css'})
+ await p.keyboard.press('Escape')
+ await p.waitForTimeout(480)
+ await record(p,'review',{x:0,y:0,width:1040,height:580},async()=>{
+ await click()
+ await p.waitForTimeout(760)
+ await p.getByRole('group',{name:'backend'}).getByRole('button',{name:'src/session.test.ts'}).click()
+ await p.waitForTimeout(850)
+ await p.getByRole('button',{name:'sdk',exact:true}).click()
+ await p.waitForTimeout(850)
+ },{fps:16})
+ const reduced=await open('',{viewport,reducedMotion:true})
+ await reduced.getByRole('button',{name:/Run changes/}).waitFor()
+ const r=await sample(reduced,'reduced motion',{dialog:'[role=dialog]'},()=>reduced.getByRole('button',{name:/Run changes/}).click())
+ check('Reduced motion has no intermediate dialog widths',checks.instant(checks.track(r,'dialog','w')))
+}
